@@ -176,6 +176,7 @@ button.example-card:hover { color: var(--ink); background: #f9fcf9; border-color
 .hsy-panel h4 { margin: 0; }
 .hsy-panel p { font-size: .86rem; }
 .hsy-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+.hsy-panel:has(.canopy-case-metrics) .hsy-actions { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); }
 .hsy-actions label { flex: 1 1 12rem; }
 .hsy-panel input[type='file'] { max-width: 100%; }
 .hsy-panel .step-disclosure { margin-bottom: .6rem; }

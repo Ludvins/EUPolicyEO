@@ -40,7 +40,7 @@
         <div>
           <h2 id="results-heading">New assessment</h2>
           <p id="result-status" class="status" role="status" data-assessment-mode="live"></p>
-          <p class="flow-state" data-assessment-mode="example" hidden>Completed pilot · Read only</p>
+          <p id="kauniainen-case-status" class="flow-state" data-assessment-mode="example" hidden>Completed pilot</p>
         </div>
         <button id="save" class="run-button" type="button" hidden>Save assessment</button>
         <button id="return-assessment" type="button" data-assessment-mode="example" hidden>Return to my assessment</button>
@@ -260,6 +260,7 @@
           <p class="canopy-case-scope">Coverage measures the area classified by the source data. Local classification accuracy remains unverified.</p>
           <details class="step-disclosure">
             <summary>Calculation method and limits</summary>
+            <p id="kauniainen-audit-values" class="status"></p>
             <p id="kauniainen-method"></p>
             <p id="kauniainen-limitations"></p>
           </details>

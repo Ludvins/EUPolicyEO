@@ -19,7 +19,12 @@ For selected legal presets, the record detail shows a source-documented evidence
 
 - **Collection coverage** is based on provider bounding rectangles and observation intervals. Coordinates use WGS84 longitude and latitude in degrees. Rectangles crossing the antimeridian split into two parts, and edge contact counts as overlap. Temporal filtering compares individual intervals. Missing metadata retains an unknown status, including under strict filtering.
 - **Granule availability** checks metadata in a bounded local inventory for the model's snapshot. The result describes compatible granules found in that inventory for the queried area and dates. The original catalogue remains the reference for current coverage and for individual observations outside the captured pages.
-- **Geometry precision** is rectangular. Irregular collection footprints, sub-pixel coverage and jurisdictional borders require source-level verification.
+- **Geometry precision** for catalogue search is rectangular. The analyst workspace can check a published STAC item polygon against a study boundary. The HSY measurement clips the source polygons to the study boundary and records the measured classified area.
+
+## Workspace case datasets
+
+- **Kauniainen.** The 2024 land-cover edition is credited to HSY and the municipalities in the Helsinki metropolitan area. The background inputs are credited to the National Land Survey of Finland 2024 and Finnish Transport Agency, Digiroad 2024. The bundled study boundary is a selection from the 2024 National Land Survey administrative areas dataset at 1:10,000, reprojected to WGS 84. The case records CC BY 4.0 attribution. [HSY dataset and attribution](https://www.hsy.fi/en/environmental-information/open-data/avoin-data---sivut/helsinki-region-land-cover-dataset/) · [National Land Survey licence](https://www.maanmittauslaitos.fi/en/opendata-licence-cc40) · [Case report](../web/workspace/cases/kauniainen/canopy-assessment.md)
+- **Cascais.** The bundled pilot boundary selects the municipality from the 2024.1 edition of Portugal's CAOP. Informação geográfica cedida pela Direção-Geral do Território. [DGT edition](https://www.dgterritorio.gov.pt/carta-administrativa-oficial-de-portugal-caop-20241) · [DGT open data and CC BY 4.0](https://www.dgterritorio.gov.pt/dados-abertos)
 
 ## Map data
 

@@ -24,8 +24,10 @@ Open the completed case. The preview uses the bundled calculation and receipts a
 
 1. **Requirement** identifies Article 20(1)(b), the Kauniainen municipal study boundary and the 2023 observation year.
 2. **Evidence** links the HSY 2024 land-cover edition and the National Land Survey of Finland boundary.
-3. **Coverage and measurement** shows **242.20 ha** of mapped canopy, **40.37%** of classified area and **99.999998%** classified coverage. QGIS independently reproduced the area calculations within a **1 m²** tolerance.
+3. **Coverage and measurement** shows **242.20 ha** of mapped canopy, or **40.37%** of the classified area. The source classified **over 99.99%** of the study area. QGIS independently reproduced the area calculations within a **1 m²** tolerance.
 4. **Export** provides the Markdown report, calculation data, and a Qwen evidence brief with links to the measurement and QGIS receipt.
+
+![Kauniainen workspace showing 242.20 ha of mapped canopy and an independent QGIS check](docs/images/kauniainen.png)
 
 Coverage describes the area classified by the source data. The study boundary’s status as the formal reporting boundary and local classification accuracy remain unverified. [Read the canopy report](web/workspace/cases/kauniainen/canopy-assessment.md) · [QGIS receipt](web/workspace/cases/kauniainen/qgis-verification.json)
 

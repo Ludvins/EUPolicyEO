@@ -299,6 +299,16 @@ async function request<T>(url: string, body?: unknown, signal?: AbortSignal, met
   return response.json() as Promise<T>;
 }
 
+function coverageLabel(coverage: number) {
+  if (coverage > 99.99 && coverage < 100) return ">99.99%";
+  if (coverage > 0 && coverage < 0.01) return "<0.01%";
+  return coverage.toLocaleString("en", { maximumFractionDigits: 2 }) + "%";
+}
+
+function differenceLabel(difference: number) {
+  return difference > 0 && difference < 0.001 ? "under 0.001 m²" : difference.toFixed(3) + " m²";
+}
+
 function renderKauniainen(result: KauniainenCase) {
   const area = new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const { qgis_verification: qgis, provenance } = result;
@@ -313,13 +323,16 @@ function renderKauniainen(result: KauniainenCase) {
     `HSY land-cover edition ${result.land_cover_edition}, derived from ${result.observation_year} aerial observations. The National Land Survey boundary defines the study area.`;
   element("kauniainen-area").textContent = `${area.format(result.mapped_tree_canopy_area_m2 / 10_000)} ha`;
   element("kauniainen-share").textContent = `${result.mapped_canopy_percent_of_classified_area.toFixed(2)}%`;
-  element("kauniainen-coverage").textContent = `${result.classified_coverage_percent.toFixed(6)}%`;
+  element("kauniainen-case-status").textContent = `Completed pilot · ${result.observation_year} observations`;
+  element("kauniainen-coverage").textContent = coverageLabel(result.classified_coverage_percent);
   element("kauniainen-unclassified").textContent = `${area.format(result.unclassified_area_m2)} m² outside the classified area.`;
   const agreement = element("kauniainen-agreement");
   agreement.classList.add(qgis.agrees ? "meets" : "fails");
   agreement.textContent = qgis.agrees ? "Agrees within tolerance" : "Outside tolerance";
   element("kauniainen-qgis").textContent =
-    `QGIS ${qgis.qgis} recalculated canopy, classified and boundary areas from the source layers. The largest difference was ${largestDifference.toPrecision(3)} m² against a ${qgis.tolerance_m2} m² tolerance.`;
+    `QGIS ${qgis.qgis} recalculated all three areas. The largest difference was ${differenceLabel(largestDifference)} against a ${qgis.tolerance_m2} m² tolerance.`;
+  element("kauniainen-audit-values").textContent =
+    `Recorded coverage ${result.classified_coverage_percent.toFixed(6)}%. Largest QGIS difference ${largestDifference.toPrecision(3)} m².`;
   element("kauniainen-method").textContent = result.method;
   element("kauniainen-limitations").textContent = result.limitations;
   const sources = element("kauniainen-sources");
@@ -631,10 +644,11 @@ function renderHsyCanopy(data?: Assessment) {
   const verifyLabel = node("label", "Attach QGIS receipt (JSON)");
   verifyLabel.htmlFor = verification.id;
   verifyLabel.append(verification);
-  panel.append(toolbar, status, findings, verifyLabel);
+  panel.append(findings, toolbar, status, verifyLabel);
   const url = "/workspace-api/assessments/" + data.id + "/hsy-canopy";
 
   function show(result?: HsyMeasurement) {
+    calculate.textContent = result ? "Recalculate HSY canopy" : "Calculate HSY canopy";
     verifyLabel.hidden = !result;
     findings.replaceChildren();
     if (!result) return;
@@ -643,7 +657,7 @@ function renderHsyCanopy(data?: Assessment) {
     for (const [name, value] of [
       ["Mapped canopy", (result.mapped_tree_canopy_area_m2 / 10_000).toFixed(2) + " ha"],
       ["Share of classified area", result.mapped_canopy_percent_of_classified_area.toFixed(2) + "%"],
-      ["Classified coverage", result.classified_coverage_percent.toFixed(6) + "%"],
+      ["Classified coverage", coverageLabel(result.classified_coverage_percent)],
     ]) {
       const metric = node("div");
       metric.append(node("dt", name), node("dd", value));
@@ -651,15 +665,17 @@ function renderHsyCanopy(data?: Assessment) {
     }
     const method = node("details");
     method.className = "step-disclosure";
-    method.append(node("summary", "Method and sources"), node("p", result.method), node("p", result.limitations),
+    method.append(node("summary", "Method and sources"),
+      node("p", "Recorded coverage " + result.classified_coverage_percent.toFixed(6) + "%."),
+      node("p", result.method), node("p", result.limitations),
       source(result.provenance.hsy_method, "HSY mapping method"));
     findings.append(numbers, node("p", result.unclassified_area_m2.toFixed(2) + " m² outside the classified area."), method);
     if (result.qgis_verification) {
       const check = result.qgis_verification;
       const largest = Math.max(...Object.values(check.differences_m2));
-      const receipt = node("p",
-        "QGIS " + check.qgis + (check.agrees ? " agrees within tolerance. " : " exceeds tolerance. ")
-        + "Largest area difference " + largest.toFixed(8) + " m² against a " + check.tolerance_m2 + " m² tolerance.");
+      const receipt = node("p", "QGIS " + check.qgis
+        + (check.agrees ? " agrees within tolerance. " : " exceeds tolerance. ")
+        + "Largest area difference " + differenceLabel(largest) + " against a " + check.tolerance_m2 + " m² tolerance.");
       receipt.className = "canopy-case-verification";
       findings.append(receipt);
     }
@@ -999,7 +1015,7 @@ const assessmentExamples: {
     button: element<HTMLButtonElement>("example-cascais"), point: "b", title: "Cascais canopy coverage, 2024",
     start: "2024-01-01", end: "2024-12-31", resolution: "10",
     boundary: {
-      label: "Cascais municipality · CAOP 2024.1 pilot boundary · Direção-Geral do Território",
+      label: "Cascais municipality · CAOP 2024.1. Informação geográfica cedida pela Direção-Geral do Território",
       source_url: "https://www.dgterritorio.gov.pt/carta-administrativa-oficial-de-portugal-caop-20241",
       url: cascaisBoundaryUrl,
     },

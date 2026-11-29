@@ -29,6 +29,14 @@ Registered bundles run through the ranking code installed in the API process. Al
 
 The local `/availability` endpoint evaluates a bounded granule inventory for the loaded snapshot. Collection search uses catalogue bounds and documented observation intervals. See the [data notes](data_sources.md#coverage-and-availability) for the difference in scope.
 
+## Analyst workspace
+
+The local TypeScript workspace sends the provision, study scope and screening criteria to FastAPI. SQLite stores the assessment's source snapshot and results, reviewed CORDIS excerpts, item checks, measurements and briefs. The workspace uses source text and technical criteria to check retrieved candidates and can flag insufficient evidence. [Workspace API](../src/eupolicyeo/workspace.py) · [Local retrieval](../src/eupolicyeo/local_search.py)
+
+The HSY workflow clips and dissolves 14 land-cover layers against a GeoJSON boundary, then calculates area in EPSG:3035. An independent QGIS run checks the boundary, classified and canopy areas. The workspace matches the QGIS receipt to the measurement hash before including it in the export. [Canopy calculation](../src/eupolicyeo/workspace_hsy.py) · [Verification](verification.md#local-canopy-measurement)
+
+For a brief, the server retrieves the legal excerpt, product or measurement evidence and gaps from the saved assessment. Qwen selects from the supplied evidence IDs. The server resolves those IDs to the recorded text and citations. The completed Kauniainen preview ships a fixed brief and checked case files for offline viewing. [Brief code](../src/eupolicyeo/workspace_brief.py) · [Launch and replay](deployment.md#run-the-analyst-workspace)
+
 ## Browser runtime
 
 [Publication](../src/eupolicyeo/publication.py) applies a public field allowlist and caps before rebuilding the indexes. The release manifest identifies the parent snapshot and registry version, the public corpus hash and each asset's digest. Staging verifies the archive or bundle, size and file inventory before making one release active.

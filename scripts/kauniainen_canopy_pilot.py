@@ -132,11 +132,11 @@ This pilot measures the canopy component using the 2024 edition of the HSY land-
 - Helsinki metropolitan area land cover dataset © HSY and municipalities in the region 2024. Background materials © National Land Survey of Finland 2024 and © Finnish Transport Agency, Digiroad 2024. [Dataset]({HSY}) · [Producer methodology]({HSY_METHOD})
 - National Land Survey of Finland, 2024 division into administrative areas, 1:10,000. One municipal polygon was selected and reprojected. [Dataset]({NLS}) · [Archived download]({NLS_DOWNLOAD})
 
-The JSON export records the exact input URLs, checksums, WFS feature counts, boundary selection and runtime versions. The GeoJSON export contains the study boundary in WGS 84. Data attribution follows [CC BY 4.0]({LICENCE}).
+The JSON export records the exact input URLs, checksums, WFS feature counts, boundary selection and runtime versions. The repository provides the study boundary as WGS 84 GeoJSON. Data attribution follows [CC BY 4.0]({LICENCE}).
 
 ## Reproduce locally
 
-Use the archived `inputs/` directory with `scripts/kauniainen_canopy_pilot.py`. Run `eval/verify_kauniainen_canopy_qgis.py` in the QGIS Python environment on the same case directory. Re-run the export command with `--qgis-check` and the resulting `qgis-verification.json` to attach the check. `reproduce.md` contains the commands and source archive layout.
+From the project checkout, follow **Recompute Kauniainen** in `docs/deployment.md`. It starts with `web/workspace/cases/kauniainen/study-boundary.geojson`, downloads the 14 open HSY layers and repeats the measurement in the local workspace. The same instructions explain how to run the independent QGIS comparison and attach its receipt. In the completed example, open **Export → Evidence brief** to download the archived receipt.
 """
 
 

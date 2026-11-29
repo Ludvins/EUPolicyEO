@@ -11,12 +11,14 @@ test("the completed case opens and exports with only the static preview", async 
   });
   await page.goto("/workspace/?example=kauniainen");
   await expect(page.getByRole("heading", { name: "Tree canopy in Kauniainen" })).toBeVisible();
-  await expect(page.getByText("Completed pilot · Read only")).toBeVisible();
+  await expect(page.getByText("Completed pilot · 2023 observations")).toBeVisible();
   const steps = page.getByRole("navigation", { name: "Assessment steps" });
   await steps.getByRole("button", { name: "Coverage and measurement" }).click();
   await expect(page.getByText("242.20 ha", { exact: true })).toBeVisible();
-  await expect(page.getByText("99.999998%", { exact: true })).toBeVisible();
+  await expect(page.getByText(">99.99%", { exact: true })).toBeVisible();
   await expect(page.getByText("Agrees within tolerance")).toBeVisible();
+  await page.getByText("Calculation method and limits", { exact: true }).click();
+  await expect(page.getByText(/Recorded coverage 99.999998%/)).toBeVisible();
 
   await steps.getByRole("button", { name: "Export", exact: true }).click();
   const brief = page.getByRole("region", { name: "Evidence brief" });

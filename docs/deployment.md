@@ -1,6 +1,10 @@
 # Run EUPolicyEO
 
-The [static preview](#preview-the-static-explorer) runs the same browser app intended for GitHub Pages. It searches a prepared release on your device. The [local Python stack](#run-the-python-stack) ingests data, builds those releases and serves its own search API. The README has a walkthrough of the deployed explorer and a local preview of the completed Kauniainen assessment. [Walkthroughs](../README.md)
+Choose the workflow you want to run.
+
+- **Follow a completed assessment.** The bundled Kauniainen case opens with Node.js and shows the report, QGIS receipt and evidence brief. [Kauniainen walkthrough](../README.md#2-walk-through-the-completed-kauniainen-assessment-locally)
+- **Build or repeat an assessment.** The local analyst workspace runs on Python and can calculate canopy from open HSY data. [Analyst workspace](#run-the-analyst-workspace) · [Recompute Kauniainen](#recompute-kauniainen)
+- **Work on retrieval and deployment.** Use the local stack to ingest data and serve registered bundles. The static preview searches a prepared Pages release on your device. [Python and Docker stack](#run-the-python-stack) · [Static preview](#preview-the-static-explorer)
 
 ## Prerequisites
 
@@ -218,11 +222,11 @@ uv run --locked python eval/local_rerank.py \
 
 ### Compare local retrieval models
 
-Use the expanded local snapshot named in `eval/policy_product_targets.json` and the verified v0.2.1 bundle. The bundle selects the comparison record IDs. The benchmark reads the fuller local source fields for those same records. Run `uv run --locked eupolicyeo fetch-encoder` to cache MiniLM. Download `onnx/model.onnx` and `tokenizer.json` from the pinned E5 revision below and save them as `model.onnx` and `tokenizer.json` under `artifacts/encoders/614241f622f53c4eeff9890bdc4f31cfecc418b3/`. The runner verifies both encoders' file hashes before use. [Pinned E5-small revision](https://huggingface.co/intfloat/multilingual-e5-small/tree/614241f622f53c4eeff9890bdc4f31cfecc418b3)
+Use the local snapshot named in `eval/policy_product_targets.json`. Stage the v0.2.1 archive with `prepare_pages.py` as described below. The staged release selects the comparison record IDs, and the benchmark reads the fuller local source fields for those records. Run `uv run --locked eupolicyeo fetch-encoder` to cache MiniLM. Download `onnx/model.onnx` and `tokenizer.json` from the pinned E5 revision and save them as `model.onnx` and `tokenizer.json` under `artifacts/encoders/614241f622f53c4eeff9890bdc4f31cfecc418b3/`. The runner verifies both encoders' file hashes before use. [v0.2.1 release](https://github.com/Ludvins/EUPolicyEO/releases/tag/v0.2.1) · [Staging instructions](#preview-the-static-explorer) · [Pinned E5-small revision](https://huggingface.co/intfloat/multilingual-e5-small/tree/614241f622f53c4eeff9890bdc4f31cfecc418b3)
 
 ```sh
 uv run --locked python eval/workspace_retrieval.py \
-  --release artifacts/pages/v0.2.1/bundle \
+  --release web/public/releases/5342194012fcb3c0c564afe0 \
   --output artifacts/local-platform/retrieval-comparison.json
 ```
 
@@ -254,7 +258,7 @@ uv run python scripts/prepare_pages.py --archive /path/to/eupolicyeo-pages.zip \
   --sha256 "$ARCHIVE_SHA256" --git-revision "$(git rev-parse HEAD)"
 ```
 
-The verified portfolio bundle in the prepared workspace is `artifacts/policy-assessment/pages-final`. To preview it, substitute that path in `prepare_pages.py` and continue with the web commands. To generate a lexical-only release, copy [`pages.yaml`](../configs/pages.yaml), set `include_dense: false` and pass the copy with `export-pages --config` alongside a BM25 version. For a semantic release built from a BM25 primary version, pass `--dense-version` for the dense bundle from the same snapshot.
+To generate a lexical-only release, copy [`pages.yaml`](../configs/pages.yaml), set `include_dense: false` and pass the copy with `export-pages --config` alongside a BM25 version. For a semantic release built from a BM25 primary version, pass `--dense-version` for the dense bundle from the same snapshot.
 
 The CI workflow runs unit tests and a browser startup smoke check from a fresh checkout. The full browser suite requires a staged release. `check_dist.py` checks the release manifest, asset hashes, build size and distribution inventory. [CI workflow](../.github/workflows/ci.yml) · [Release checks](../reports/release_checks.json)
 

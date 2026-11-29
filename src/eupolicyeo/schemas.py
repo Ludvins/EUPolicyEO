@@ -10,7 +10,7 @@ Compatibility = Literal["compatible", "incompatible", "unknown", "not_requested"
 
 
 class Provenance(BaseModel):
-    source: Source
+    source: Source | Literal["clms"]
     source_id: str
     source_url: str
     retrieved_at: AwareDatetime

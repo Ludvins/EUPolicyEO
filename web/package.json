@@ -1,7 +1,16 @@
 {
   "name": "eupolicyeo-pages", "version": "0.2.1", "private": true, "type": "module",
   "engines": { "node": ">=24 <25" },
-  "scripts": { "dev": "vite", "build": "tsc --noEmit && vite build", "preview": "vite preview", "test": "vitest run tests/ranking.test.ts tests/screening.test.ts", "test:e2e": "playwright test" },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:workspace": "tsc -p tsconfig.workspace.json && vite build --config vite.workspace.config.ts",
+    "preview": "vite preview",
+    "preview:workspace": "vite preview --config vite.workspace.config.ts --host 127.0.0.1 --port 4174 --strictPort",
+    "test": "vitest run tests/ranking.test.ts tests/screening.test.ts",
+    "test:e2e": "playwright test",
+    "test:workspace": "playwright test --config playwright.workspace.config.ts"
+  },
   "dependencies": { "@huggingface/tokenizers": "^0.1.0", "onnxruntime-web": "^1.24.3" },
   "devDependencies": { "@playwright/test": "^1.58.0", "@types/node": "^24.0.0", "typescript": "~5.9.3", "vite": "^7.3.0", "vitest": "^4.0.0" }
 }

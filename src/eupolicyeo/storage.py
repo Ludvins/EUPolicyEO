@@ -23,15 +23,19 @@ def file_hash(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def write_json(path: Path, value) -> None:
+def write_bytes(path: Path, value: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
         tmp = Path(stream.name)
-        stream.write(json_bytes(value))
+        stream.write(value)
     try:
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def write_json(path: Path, value) -> None:
+    write_bytes(path, json_bytes(value))
 
 
 def read_json(path: Path):

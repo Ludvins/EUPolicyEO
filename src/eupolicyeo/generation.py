@@ -108,13 +108,16 @@ class Ollama:
             "size_bytes": row.get("size"),
         }
 
-    def generate(self, system: str, prompt: str, schema: type[BaseModel]) -> tuple[BaseModel, dict]:
+    def generate(
+        self, system: str, prompt: str, schema: type[BaseModel], *, options: dict | None = None
+    ) -> tuple[BaseModel, dict]:
         if not self.identity:
             self.identity = self._model_identity()
         if self._model_identity()["digest"] != self.identity["digest"]:
             raise GenerationError("Local model tag changed during this run")
         if len(system) + len(prompt) > 18000:
             raise ValueError("Generation evidence exceeds the bounded request size")
+        generation_options = {**_OPTIONS, **(options or {})}
         started = perf_counter()
         data = self._request(
             "POST",
@@ -126,7 +129,7 @@ class Ollama:
                 "format": schema.model_json_schema(),
                 "stream": False,
                 "think": False,
-                "options": _OPTIONS,
+                "options": generation_options,
             },
         )
         elapsed = perf_counter() - started
@@ -145,7 +148,7 @@ class Ollama:
             raise GenerationError(
                 f"Local model did not return the requested schema: {exc}"
             ) from exc
-        timings = {"wall_seconds": round(elapsed, 4), "options": _OPTIONS.copy()}
+        timings = {"wall_seconds": round(elapsed, 4), "options": generation_options}
         for key in ("total_duration", "load_duration", "prompt_eval_duration", "eval_duration"):
             if type(data.get(key)) is int:
                 timings[f"{key}_ms"] = round(data[key] / 1e6, 3)

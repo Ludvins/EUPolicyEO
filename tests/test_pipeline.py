@@ -1,6 +1,7 @@
 import subprocess
 from datetime import UTC, datetime
 from time import monotonic
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -19,6 +20,8 @@ from eupolicyeo.schemas import Constraints, SearchQuery
 from eupolicyeo.settings import Config
 from eupolicyeo.sources import CDSE, TERMS, Fetcher, allowed
 from eupolicyeo.storage import file_hash, json_bytes, snapshot_dir, write_json
+from eupolicyeo.workspace import WorkspaceStore
+from eupolicyeo.workspace_coverage import check_copernicus_items
 
 
 @pytest.fixture
@@ -158,6 +161,280 @@ def test_no_model_readiness():
     with TestClient(create_app(missing)) as client:
         assert client.get("/healthz").status_code == 200
         assert client.get("/readyz").status_code == 503
+
+
+def test_workspace_saves_scoped_evidence_and_reopens_without_active_model(snapshot, tmp_path):
+    normalize(snapshot)
+    requirements = extract_snapshot(snapshot)
+    bundle = build(snapshot, "bm25")
+    ui = tmp_path / "workspace-ui"
+    ui.mkdir()
+    (ui / "index.html").write_text("Policy assessment", encoding="utf-8")
+    database = tmp_path / "assessments.sqlite3"
+    args = {"workspace_dir": ui, "workspace_db": database}
+    inputs = {
+        "title": "Forest cover",
+        "requirement_id": requirements[0].id,
+        "bbox": [10, 10, 15, 15],
+        "max_resolution_m": 20,
+    }
+    with TestClient(
+        create_app(lambda: ("7", bundle, None), **args), base_url="http://localhost"
+    ) as client:
+        assert client.get("/workspace/").text == "Policy assessment"
+        assert client.get("/", headers={"Host": "external.example"}).status_code == 400
+        preview = client.post("/workspace-api/preview", json=inputs)
+        assert preview.status_code == 200, preview.text
+        record = preview.json()
+        assert record["version"]["model_version"] == "7"
+        assert record["evidence"]["requirement"]["parent_evidence"]
+        assert [row["candidate"]["id"] for row in record["collections"]] == ["cdse:clms_test"]
+        assert record["collections"][0]["overall"] == "unknown"
+        assert {check["status"] for check in record["collections"][0]["criteria"]} == {
+            "unknown",
+            "partial",
+        }
+        body = {"assessment_id": record["id"], "inputs": inputs}
+        assert (
+            client.post(
+                "/workspace-api/assessments",
+                json=body | {"inputs": inputs | {"max_resolution_m": 30}},
+            ).status_code
+            == 409
+        )
+        saved = client.post("/workspace-api/assessments", json=body)
+        assert saved.status_code == 200, saved.text
+        assert client.post("/workspace-api/assessments", json=body).json() == saved.json()
+        assert len(client.get("/workspace-api/assessments").json()) == 1
+
+    def unavailable():
+        raise RuntimeError("No local model")
+
+    with TestClient(create_app(unavailable, **args), base_url="http://localhost") as client:
+        address = f"/workspace-api/assessments/{record['id']}"
+        assert client.get("/readyz").status_code == 503
+        assert client.get(address).json() == saved.json()
+        assert client.get(address + "/export/json").json() == saved.json()
+        csv = client.get(address + "/export/csv")
+        assert "attachment" in csv.headers["content-disposition"]
+        assert "Spatial resolution,unknown" in csv.text
+        brief = client.get(address + "/export/md").text
+        assert "## Legal evidence" in brief
+        assert "## Research projects" in brief
+        drafted = client.post(address + "/brief", json={})
+        assert drafted.status_code == 200
+        assert drafted.json()["status"] == "insufficient_evidence"
+        assert drafted.json()["model"] is None
+        assert client.post(address + "/brief", json={}).json() == drafted.json()
+        assert client.get(address + "/export/json").json()["brief"] == drafted.json()
+        assert "No qualifying product" in client.get(address + "/export/md").text
+        old_brief = drafted.json() | {"protocol": "workspace-evidence-brief-v1"}
+        WorkspaceStore(database).save_brief(record["id"], old_brief)
+        assert client.get(address).json()["brief"]["needs_refresh"] is True
+        refreshed = client.post(address + "/brief", json={}).raise_for_status().json()
+        assert refreshed["protocol"] == drafted.json()["protocol"]
+        assert refreshed["evidence_sha256"] == drafted.json()["evidence_sha256"]
+        assert "needs_refresh" not in refreshed
+        assert client.get(address).json()["brief"] == refreshed
+        assert client.post(address + "/brief", json={}).json() == refreshed
+
+
+def test_workspace_saves_copernicus_evidence_and_preserves_it_after_a_failed_refresh(
+    snapshot, tmp_path, monkeypatch
+):
+    normalize(snapshot)
+    requirements = extract_snapshot(snapshot)
+    bundle = build(snapshot, "bm25")
+    ui = tmp_path / "workspace-ui"
+    ui.mkdir()
+    fail_refresh = False
+
+    def respond(request):
+        assert request.url.params["bbox"] == "10.0,10.0,15.0,15.0"
+        if fail_refresh:
+            return httpx.Response(503)
+        return httpx.Response(
+            200,
+            json={
+                "type": "FeatureCollection",
+                "links": [],
+                "features": [
+                    {
+                        "type": "Feature",
+                        "id": "fixture-item",
+                        "collection": "clms_test",
+                        "bbox": [9, 9, 12, 12],
+                        "properties": {"datetime": "2024-02-01T00:00:00Z"},
+                    }
+                ],
+            },
+        )
+
+    def verify(collection, scope, _client, *, boundary=None):
+        with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+            return check_copernicus_items(collection, scope, client, boundary=boundary)
+
+    monkeypatch.setattr("eupolicyeo.workspace.check_copernicus_items", verify)
+    app = create_app(
+        lambda: ("7", bundle, None), workspace_dir=ui, workspace_db=tmp_path / "assessments.sqlite3"
+    )
+    inputs = {
+        "title": "Item coverage",
+        "requirement_id": requirements[0].id,
+        "bbox": [10, 10, 15, 15],
+        "start": "2024-01-01T00:00:00Z",
+        "end": "2024-12-31T23:59:59Z",
+    }
+    with TestClient(app, base_url="http://localhost") as client:
+        preview = client.post("/workspace-api/preview", json=inputs).raise_for_status().json()
+        address = f"/workspace-api/assessments/{preview['id']}"
+        client.post(
+            "/workspace-api/assessments",
+            json={
+                "assessment_id": preview["id"],
+                "inputs": inputs,
+            },
+        ).raise_for_status()
+        draft = client.post(address + "/brief").raise_for_status().json()
+        path = address + "/copernicus-coverage/"
+        assert client.put(path + "cdse:another_collection").status_code == 404
+        check = client.put(path + "cdse:clms_test").raise_for_status().json()
+        assert check["status"] == "overlap_found"
+        assert check["items"][0]["source_url"].endswith("/clms_test/items/fixture-item")
+        fail_refresh = True
+        assert client.put(path + "cdse:clms_test").status_code == 503
+        exported = client.get(address + "/export/json").raise_for_status().json()
+        assert exported["collections"] == preview["collections"]
+        assert exported["copernicus_coverage"] == {"cdse:clms_test": check}
+        assert exported["brief"] == draft | {"copernicus_coverage": {"cdse:clms_test": check}}
+        markdown = client.get(address + "/export/md").raise_for_status().text
+        assert "### Copernicus item coverage" in markdown
+        assert check["items"][0]["source_url"] in markdown
+        assert check["queries"][0]["sha256"] in markdown
+
+
+def test_workspace_pins_authoritative_project_excerpts_into_a_cached_brief(
+    snapshot, tmp_path, monkeypatch
+):
+    normalize(snapshot)
+    requirements = extract_snapshot(snapshot)
+    bundle = build(snapshot, "bm25")
+    ui = tmp_path / "workspace-ui"
+    ui.mkdir()
+    database = tmp_path / "assessments.sqlite3"
+    project_id = "cordis:123"
+    project_url = "https://cordis.europa.eu/project/id/123"
+    inputs = {"title": "Forest condition", "requirement_id": requirements[0].id}
+    excerpts = [
+        {"field": "project objective", "text": "Monitor forest condition."},
+        {"field": "project objective", "text": "Compare satellite observations with field plots."},
+    ]
+
+    class Index:
+        manifest = {"id": "test-project-index"}
+
+        def search(self, query):
+            assert query.corpus == "projects"
+            results = []
+            if query.query == "Forest condition":
+                results.append(
+                    {
+                        "id": project_id,
+                        "title": "Forest study",
+                        "source_url": project_url,
+                        "evidence": excerpts[0],
+                        "criteria": [
+                            {"field": item["field"], "excerpt": item["text"]} for item in excerpts
+                        ],
+                    }
+                )
+            return {"results": results}
+
+    index = Index()
+    monkeypatch.setattr(
+        "eupolicyeo.workspace.LocalIndexes", lambda _: SimpleNamespace(get=lambda _: index)
+    )
+    monkeypatch.setattr(
+        "eupolicyeo.workspace.SelectiveHybrid",
+        lambda _: SimpleNamespace(index=index, search=index.search),
+    )
+
+    def connect():
+        return TestClient(
+            create_app(lambda: ("7", bundle, None), workspace_dir=ui, workspace_db=database),
+            base_url="http://localhost",
+        )
+
+    with connect() as client:
+        preview = client.post("/workspace-api/preview", json=inputs).json()
+        identifier = preview["id"]
+        client.post(
+            "/workspace-api/assessments",
+            json={
+                "assessment_id": identifier,
+                "inputs": inputs,
+            },
+        ).raise_for_status()
+        address = f"/workspace-api/assessments/{identifier}"
+        base_brief = client.post(address + "/brief").raise_for_status().json()
+        assert base_brief["reviewed_projects"] == []
+        query = {"query": "Forest condition", "corpus": "projects"}
+        result = client.post("/workspace-api/search", json=query).raise_for_status().json()
+        review = {
+            "query": query["query"],
+            "index_id": result["index_id"],
+            "evidence_sha256": result["results"][0]["evidence_sha256"],
+            "note": "Methods context only.",
+        }
+        pin = address + "/reviewed-projects/" + project_id
+        assert (
+            client.put(pin, json=review | {"source_url": "https://example.org"}).status_code == 422
+        )
+        assert client.put(pin, json=review | {"index_id": "different-index"}).status_code == 409
+        assert client.put(pin, json=review | {"query": "Unknown"}).status_code == 409
+        assert client.put(pin, json=review | {"evidence_sha256": "0" * 64}).status_code == 409
+        assert client.get(address).json()["reviewed_projects"] == []
+        pinned = client.put(pin, json=review).raise_for_status().json()
+        assert pinned["id"] == identifier
+        assert pinned["collections"] == preview["collections"]
+        assert client.put(pin, json=review).json() == pinned
+        (citation,) = pinned["reviewed_projects"]
+        assert citation["source_url"] == project_url
+        assert citation["excerpts"] == excerpts
+        assert citation["snapshot_id"] == preview["version"]["snapshot_id"]
+        assert pinned["brief"] == base_brief | {"reviewed_projects": [citation]}
+
+    with connect() as client:
+        assert client.get(address).json() == pinned
+        assert client.get(address + "/export/json").json() == pinned
+        assert client.post(address + "/brief").json() == pinned["brief"]
+        markdown = client.get(address + "/export/md").text
+        assert "### Reviewed CORDIS findings" in markdown
+        assert f"[Source](<{project_url}>)" in markdown
+        assert all(f"> {item['text']}" in markdown for item in excerpts)
+        assert "**Analyst note** Methods context only." in markdown
+
+        other_inputs = inputs | {"title": "Second assessment"}
+        other = client.post("/workspace-api/preview", json=other_inputs).raise_for_status().json()
+        client.post(
+            "/workspace-api/assessments",
+            json={
+                "assessment_id": other["id"],
+                "inputs": other_inputs,
+            },
+        ).raise_for_status()
+        other_address = f"/workspace-api/assessments/{other['id']}"
+        assert client.get(other_address).json()["reviewed_projects"] == []
+        other_pin = other_address + "/reviewed-projects/" + project_id
+        without_draft = client.put(other_pin, json=review | {"note": ""}).raise_for_status().json()
+        assert "brief" not in without_draft
+        other_markdown = client.get(other_address + "/export/md").text
+        assert "\n## Reviewed CORDIS findings\n" in other_markdown
+        assert "Methods context only." not in other_markdown
+        assert client.delete(pin).raise_for_status().json()["brief"] == base_brief
+        assert client.delete(pin).raise_for_status().json()["reviewed_projects"] == []
+        assert "Reviewed CORDIS findings" not in client.get(address + "/export/md").text
+        assert client.get(other_address).json() == without_draft
 
 
 def test_revision_requires_a_clean_source_checkout(tmp_path, monkeypatch):

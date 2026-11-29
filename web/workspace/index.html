@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assessment workspace · EUPolicyEO</title>
+  <script type="module" src="/main.ts"></script>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="site-width" aria-label="Workspace">
+      <a class="brand" href="/workspace/"><span class="brand-mark" aria-hidden="true"></span>EUPolicyEO</a>
+      <div class="nav-links">
+        <a href="#saved">Saved assessments</a>
+      </div>
+    </nav>
+  </header>
+  <main class="site-width">
+    <section class="workspace-heading" aria-labelledby="workspace-title">
+      <div class="workspace-intro">
+        <h1 id="workspace-title">Policy assessment</h1>
+        <p>Find datasets for a monitoring requirement, check what they cover, and export the evidence.</p>
+        <div class="workspace-actions intro-actions">
+          <button type="button" id="start-assessment">Start an assessment</button>
+          <button type="button" id="example-kauniainen" aria-describedby="example-caption">Open completed example</button>
+        </div>
+        <p id="example-caption">Completed example · Tree canopy in Kauniainen, Finland</p>
+      </div>
+      <div id="catalogue-status" class="catalogue-status" data-state="loading">
+        <p class="catalogue-title"><span class="catalogue-light" aria-hidden="true"></span>Local catalogue</p>
+        <p id="data-status" class="status" role="status">Loading the local catalogue…</p>
+        <details id="data-lineage" hidden>
+          <summary>Active data and model</summary>
+          <p id="data-details" class="status"></p>
+        </details>
+      </div>
+    </section>
+    <section id="assessment-flow" aria-labelledby="results-heading">
+      <div class="flow-heading">
+        <div>
+          <h2 id="results-heading">New assessment</h2>
+          <p id="result-status" class="status" role="status" data-assessment-mode="live"></p>
+          <p class="flow-state" data-assessment-mode="example" hidden>Completed pilot · Read only</p>
+        </div>
+        <button id="save" class="run-button" type="button" hidden>Save assessment</button>
+        <button id="return-assessment" type="button" data-assessment-mode="example" hidden>Return to my assessment</button>
+      </div>
+      <nav class="flow-nav" aria-label="Assessment steps">
+        <ol>
+          <li><button type="button" data-go="requirement" aria-controls="assessment" aria-current="step"><span aria-hidden="true">1</span>Requirement</button></li>
+          <li><button type="button" data-go="evidence" aria-controls="evidence"><span aria-hidden="true">2</span>Evidence</button></li>
+          <li><button type="button" data-go="coverage" aria-controls="coverage"><span aria-hidden="true">3</span>Coverage and measurement</button></li>
+          <li><button type="button" data-go="export" aria-controls="export"><span aria-hidden="true">4</span>Export</button></li>
+        </ol>
+      </nav>
+      <div id="kauniainen-feedback" class="step-feedback" hidden>
+        <p id="kauniainen-status" class="status" role="status"></p>
+        <button id="kauniainen-retry" type="button" hidden>Retry loading example</button>
+      </div>
+      <section id="assessment" class="workspace-card" data-step="requirement" aria-labelledby="criteria-heading">
+        <h3 id="criteria-heading" class="step-heading" tabindex="-1">Requirement</h3>
+        <div data-assessment-mode="live">
+          <details class="step-disclosure presets">
+            <summary>Try an assessment preset</summary>
+            <div class="example-grid">
+              <button type="button" class="example-card" id="example-cascais" disabled>
+                <span class="example-provision">Article 20(1)(b)</span>
+                <span class="example-title">Cascais canopy coverage, 2024</span>
+                <span class="example-detail">Check 10 m canopy data against the official municipal boundary and 2024 dates.</span>
+              </button>
+              <button type="button" class="example-card" id="example-canopy-shortlist" disabled>
+                <span class="example-provision">Article 20(1)(b)</span>
+                <span class="example-title">Urban canopy product shortlist</span>
+                <span class="example-detail">Compare direct canopy measurements at grid sizes up to 100 m.</span>
+              </button>
+              <button type="button" class="example-card" id="example" aria-label="Load Andalusia example" disabled>
+                <span class="example-provision">Article 20(1)(b)</span>
+                <span class="example-title">Urban canopy in Andalusia</span>
+                <span class="example-detail">Screen tree cover products for 2021–2024.</span>
+              </button>
+              <button type="button" class="example-card" id="example-habitat" aria-label="Load western France habitat example" disabled>
+                <span class="example-provision">Article 20(1)(a)</span>
+                <span class="example-title">Habitat in western France</span>
+                <span class="example-detail">Compare habitat evidence for 2019–2021.</span>
+              </button>
+            </div>
+          </details>
+          <form id="assessment-form">
+            <fieldset id="assessment-fields" disabled>
+              <div class="assessment-identity">
+                <div>
+                  <label for="assessment-title">Assessment name</label>
+                  <input id="assessment-title" name="title" type="text" required maxlength="120" placeholder="e.g. Andalusia urban canopy">
+                </div>
+                <div>
+                  <label for="provision">Legal provision</label>
+                  <select id="provision" name="provision" required><option value="">Choose an Article 20 provision</option></select>
+                </div>
+              </div>
+              <div id="legal" class="legal-evidence" hidden></div>
+              <div class="assessment-area">
+                <fieldset class="coordinate-panel">
+                  <legend>Assessment area <span class="optional-label">Optional</span></legend>
+                  <div class="coordinates">
+                    <label>West<input type="number" name="west" step="any" min="-180" max="180"></label>
+                    <label>South<input type="number" name="south" step="any" min="-90" max="90"></label>
+                    <label>East<input type="number" name="east" step="any" min="-180" max="180"></label>
+                    <label>North<input type="number" name="north" step="any" min="-90" max="90"></label>
+                  </div>
+                </fieldset>
+                <details class="map-panel" id="map-panel">
+                  <summary>Draw an area on the map</summary>
+                  <div class="map-toolbar">
+                    <div class="map-switch" role="group" aria-label="Map mode">
+                      <button id="map-pan" type="button" aria-pressed="true">Pan map</button>
+                      <button id="map-draw" type="button" aria-pressed="false">Draw area</button>
+                    </div>
+                    <div class="map-place-control">
+                      <label for="map-place">Find a city</label>
+                      <input id="map-place" type="search" list="map-places" placeholder="e.g. Seville" autocomplete="off">
+                      <datalist id="map-places"></datalist>
+                      <button id="map-place-go" type="button">Go</button>
+                    </div>
+                  </div>
+                  <p id="map-place-status" class="field-note" role="status"></p>
+                  <div class="map-frame">
+                    <canvas id="area-map" width="1000" height="500" tabindex="0" role="img" data-mode="pan" aria-label="Assessment area"></canvas>
+                    <div class="map-zoom" role="group" aria-label="Map zoom">
+                      <button id="map-zoom-in" type="button" aria-label="Zoom in">+</button>
+                      <button id="map-zoom-out" type="button" aria-label="Zoom out">−</button>
+                    </div>
+                  </div>
+                  <div class="map-actions">
+                    <button id="map-fit" type="button" disabled>Fit area</button>
+                    <button id="map-world" type="button">World view</button>
+                  </div>
+                  <p id="map-selection" class="field-note"></p>
+                  <p id="map-error" class="status" role="status"></p>
+                </details>
+                <details id="boundary-panel" class="map-panel">
+                  <summary>Use a GeoJSON boundary</summary>
+                  <label for="boundary-file">Polygon file</label>
+                  <input id="boundary-file" type="file" accept=".geojson,.json,application/geo+json">
+                  <p id="boundary-status" class="field-note" role="status">Use WGS 84 longitude and latitude. The polygon supplies the assessment bounds.</p>
+                  <div id="boundary-fields" hidden>
+                    <label>Boundary name<input name="boundary_label" type="text" maxlength="160"></label>
+                    <label>Boundary source URL (optional)<input name="boundary_source" type="url" maxlength="2000"></label>
+                    <button id="remove-boundary" type="button">Remove boundary</button>
+                  </div>
+                </details>
+              </div>
+              <div class="workspace-criteria">
+                <label>From (UTC)<input name="start" type="date"></label>
+                <label>Through (UTC)<input name="end" type="date"></label>
+                <label>Maximum resolution (m)<input name="resolution" type="number" min="0.01" step="any" placeholder="Any"></label>
+              </div>
+              <div class="contribution-field">
+                <label for="contribution">Acceptable contribution</label>
+                <select id="contribution" name="contribution">
+                  <option value="direct">Direct measurement</option>
+                  <option value="context">Direct measurement or supporting context</option>
+                </select>
+                <label class="check-label"><input name="strict" type="checkbox"> Hide known area and date mismatches</label>
+              </div>
+              <div class="workspace-actions assessment-actions">
+                <button type="submit" class="run-button">Find evidence</button>
+                <button type="reset">Start blank</button>
+              </div>
+            </fieldset>
+          </form>
+          <p id="form-status" class="status" role="status"></p>
+        </div>
+        <div data-case-content hidden>
+          <p id="kauniainen-requirement"></p>
+          <dl class="case-scope">
+            <div><dt>Study area</dt><dd id="kauniainen-boundary"></dd></div>
+            <div><dt>Observation year</dt><dd id="kauniainen-year"></dd></div>
+            <div><dt>Indicator</dt><dd>Mapped canopy area and share of classified area</dd></div>
+          </dl>
+          <p>This pilot uses the municipal boundary. The designated Article 14(4) reporting area remains unverified.</p>
+          <div class="workspace-actions"><button type="button" class="run-button" data-go="evidence">Review evidence</button></div>
+        </div>
+      </section>
+      <section id="evidence" class="workspace-card" data-step="evidence" aria-labelledby="evidence-heading" hidden>
+        <h3 id="evidence-heading" class="step-heading" tabindex="-1">Evidence</h3>
+        <div data-assessment-mode="live">
+          <p id="evidence-empty" class="step-note">Use Find evidence in Requirement to screen EO products against your criteria.</p>
+          <div id="results" hidden>
+            <p id="evidence-scope" class="step-note" hidden>“Meets” applies to the selected product criteria. Add a study area and dates in Requirement to screen coverage.</p>
+            <p id="evidence-footprint" class="step-note" hidden>Item-level ratings use the published footprint and reference period. Valid-pixel coverage requires a raster check.</p>
+            <dl id="assessment-summary" class="assessment-summary" aria-label="Collection ratings"></dl>
+            <div id="collections"></div>
+            <div id="projects"></div>
+          </div>
+          <details id="local-search" class="step-disclosure">
+            <summary>Hybrid search</summary>
+            <p>Find additional EO products or CORDIS research and inspect the source passages behind each match.</p>
+            <form id="hybrid-form">
+              <div class="hybrid-fields">
+                <label for="hybrid-corpus">Search in
+                  <select id="hybrid-corpus" name="corpus">
+                    <option value="eo">EO products</option>
+                    <option value="projects">Research projects</option>
+                  </select>
+                </label>
+                <label for="hybrid-query">Search query
+                  <input id="hybrid-query" name="query" type="text" required maxlength="2000"
+                    placeholder="e.g. Annual 10 m tree cover density in Europe">
+                </label>
+                <button id="hybrid-submit" type="submit" class="run-button">Search</button>
+              </div>
+              <div class="hybrid-options">
+                <label id="hybrid-scope-label" class="check-label"><input id="hybrid-scope" type="checkbox"> Use assessment area and dates</label>
+                <button id="example-research" class="text-button" type="button">Try an urban greening research query</button>
+              </div>
+            </form>
+            <p id="hybrid-status" class="status" role="status"></p>
+            <p id="review-target" class="review-target" hidden></p>
+            <p id="review-status" class="status" role="status"></p>
+            <div id="hybrid-results"></div>
+          </details>
+          <section aria-labelledby="reviewed-projects-heading" id="reviewed-projects" class="reviewed-projects brief-panel" hidden>
+            <h3 id="reviewed-projects-heading" tabindex="-1">Reviewed CORDIS findings</h3>
+            <p id="reviewed-projects-empty">Pin findings from Hybrid search to include them in the exported report.</p>
+            <p id="reviewed-projects-status" class="status" role="status"></p>
+            <div id="reviewed-projects-list"></div>
+          </section>
+          <div class="workspace-actions"><button type="button" class="run-button" data-go="coverage">Review coverage</button></div>
+        </div>
+        <div data-case-content hidden>
+          <h4>Source data</h4>
+          <p id="kauniainen-edition"></p>
+          <ul id="kauniainen-sources"></ul>
+          <p id="kauniainen-attribution" class="status"></p>
+          <div class="workspace-actions"><button type="button" class="run-button" data-go="coverage">Review coverage and measurement</button></div>
+        </div>
+      </section>
+      <section id="coverage" class="workspace-card" data-step="coverage" aria-labelledby="coverage-heading" hidden>
+        <h3 id="coverage-heading" class="step-heading" tabindex="-1">Coverage and measurement</h3>
+        <div data-assessment-mode="live">
+          <div id="hsy-canopy"></div>
+          <p id="coverage-status" class="step-note">Find datasets in Evidence to see which products support a coverage check.</p>
+          <div id="coverage-products"></div>
+          <div class="workspace-actions"><button type="button" class="run-button" data-go="export">Continue to export</button></div>
+        </div>
+        <div data-case-content hidden>
+          <dl class="canopy-case-metrics">
+            <div><dt>Mapped canopy</dt><dd id="kauniainen-area"></dd></div>
+            <div><dt>Share of classified area</dt><dd id="kauniainen-share"></dd></div>
+            <div><dt>Classified coverage</dt><dd id="kauniainen-coverage"></dd></div>
+          </dl>
+          <p id="kauniainen-unclassified" class="status"></p>
+          <div class="canopy-case-verification">
+            <div>
+              <h4>Independent QGIS check</h4>
+              <span id="kauniainen-agreement" class="rating"></span>
+            </div>
+            <p id="kauniainen-qgis"></p>
+          </div>
+          <p class="canopy-case-scope">Coverage measures the area classified by the source data. Local classification accuracy remains unverified.</p>
+          <details class="step-disclosure">
+            <summary>Calculation method and limits</summary>
+            <p id="kauniainen-method"></p>
+            <p id="kauniainen-limitations"></p>
+          </details>
+          <div class="workspace-actions"><button type="button" class="run-button" data-go="export">Continue to export</button></div>
+        </div>
+      </section>
+      <section id="export" class="workspace-card" data-step="export" aria-labelledby="export-heading" hidden>
+        <h3 id="export-heading" class="step-heading" tabindex="-1">Export</h3>
+        <div data-assessment-mode="live">
+          <p id="export-status" class="step-note">Find evidence to prepare an assessment for export.</p>
+          <div id="exports" class="workspace-actions" aria-label="Assessment exports" hidden></div>
+          <section id="evidence-brief" class="brief-panel" aria-labelledby="brief-heading" hidden>
+            <div class="card-heading">
+              <h4 id="brief-heading">Evidence brief</h4>
+              <button id="draft-brief" class="run-button" type="button">Draft evidence brief</button>
+            </div>
+            <p id="brief-status" class="status" role="status"></p>
+            <div id="brief-claims"></div>
+          </section>
+        </div>
+        <div data-case-content hidden>
+          <p>Download the completed pilot with its method, coverage, source links and QGIS check.</p>
+          <div class="workspace-actions" aria-label="Kauniainen exports">
+            <a id="kauniainen-report" class="report-download" download="kauniainen-canopy-assessment.md">Download canopy report</a>
+            <a id="kauniainen-json" download="kauniainen-canopy-assessment.json">Download data (JSON)</a>
+          </div>
+          <section class="brief-panel" aria-labelledby="kauniainen-brief-heading">
+            <div class="card-heading"><h4 id="kauniainen-brief-heading">Evidence brief</h4></div>
+            <p id="kauniainen-brief-status" class="status"></p>
+            <div id="kauniainen-brief-claims"></div>
+          </section>
+        </div>
+      </section>
+    </section>
+    <details id="saved" class="workspace-card step-disclosure">
+      <summary>Saved assessments</summary>
+      <p id="saved-status" class="status" role="status"></p>
+      <ul id="saved-list" class="saved-list"></ul>
+    </details>
+    <dialog id="pin-dialog" class="record-dialog pin-dialog" aria-labelledby="pin-heading">
+      <form id="pin-form">
+        <h2 id="pin-heading">Pin CORDIS finding</h2>
+        <p id="pin-context"></p>
+        <label for="pin-note">Analyst note (optional)</label>
+        <textarea id="pin-note" maxlength="1000" rows="3" placeholder="How does this project inform the assessment?"></textarea>
+        <p id="pin-status" class="status" role="status"></p>
+        <div class="workspace-actions">
+          <button id="pin-cancel" type="button">Cancel</button>
+          <button id="pin-submit" type="submit" class="run-button">Pin finding</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

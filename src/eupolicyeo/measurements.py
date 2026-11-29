@@ -34,6 +34,85 @@ _LABELS = {
 }
 _RULES = tuple((label, re.compile(expression, re.I)) for label, expression in _LABELS.items())
 MEASUREMENT_TERMS = frozenset(_LABELS)
+_LOCAL_QUERY_RULES = (
+    (
+        "impervious surface",
+        re.compile(
+            r"\b(?:impervious(?: surfaces?)?|imperviousness|surface sealing|soil sealing)\b", re.I
+        ),
+    ),
+    ("tree height", re.compile(r"\b(?:tree|canopy) heights?\b", re.I)),
+    (
+        "tree canopy cover",
+        re.compile(
+            r"\b(?:tree cover density|(?:tree|forest) canopy cover|tree crown cover)\b", re.I
+        ),
+    ),
+    (
+        "forest biomass",
+        re.compile(
+            r"\b(?:forest biomass|aboveground (?:forest )?biomass|above ground (?:forest )?biomass)\b",
+            re.I,
+        ),
+    ),
+    (
+        "surface water extent",
+        re.compile(
+            r"\b(?:open water extent|extent of (?:the )?water surface|inland water extent|"
+            r"areas covered by inland water)\b",
+            re.I,
+        ),
+    ),
+    ("lake ice extent", re.compile(r"\b(?:lake ice extent|extent of (?:the )?lake ice)\b", re.I)),
+    (
+        "snow water equivalent",
+        re.compile(r"\b(?:snow water equivalent|water stored in snow)\b", re.I),
+    ),
+    ("soil water index", re.compile(r"\bsoil water index\b", re.I)),
+    ("land surface temperature", re.compile(r"\bland skin temperature\b", re.I)),
+    (
+        "lake surface water temperature",
+        re.compile(r"\blake surface temperature(?:s| measurements)?\b", re.I),
+    ),
+    (
+        "fraction of green vegetation cover",
+        re.compile(r"\b(?:green vegetation fraction|fcover)\b", re.I),
+    ),
+    ("crop types", re.compile(r"\bcrop types?\b", re.I)),
+    (
+        "surface soil moisture",
+        re.compile(r"\b(?:surface soil moisture|(?:soil )?moisture in the top soil layer)\b", re.I),
+    ),
+    (
+        "water cover duration",
+        re.compile(
+            r"\b(?:water cover duration|how many days[^.!?]{0,90}covered with water)\b", re.I
+        ),
+    ),
+    ("net primary production", re.compile(r"\b(?:net primary produc(?:tion|tivity)|NPP)\b", re.I)),
+    (
+        "gross primary production",
+        re.compile(
+            r"\b(?:gross primary produc(?:tion|tivity)|GPP|carbon fixed (?:by plants )?(?:through|by) photosynthesis)\b",
+            re.I,
+        ),
+    ),
+    ("surface reflectance", re.compile(r"\bsurface reflectance\b", re.I)),
+    (
+        "grassland mowing events",
+        re.compile(
+            r"\b(?:mowing frequency|(?:annual )?number of (?:grassland mowing events|cuts))\b", re.I
+        ),
+    ),
+)
+
+
+def mentioned_measurements(text: str) -> set[str]:
+    """Identify the existing measured-variable vocabulary in free text."""
+    normalized = text.replace("-", " ")
+    return {
+        label for label, pattern in (*_RULES, *_LOCAL_QUERY_RULES) if pattern.search(normalized)
+    }
 
 
 def catalogue_measurements(root: Path) -> dict[str, list[Measurement]]:

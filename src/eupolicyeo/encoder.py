@@ -19,13 +19,19 @@ PINNED_HASHES = {
 class Encoder:
     """Mean-pool the ONNX hidden states with the attention mask, then L2-normalize."""
 
-    def __init__(self, root: Path, threads: int = 4, batch: int = 24):
+    def __init__(
+        self,
+        root: Path,
+        threads: int = 4,
+        batch: int = 24,
+        *,
+        artifact_hashes: dict[str, str] | None = None,
+    ):
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
-        if PINNED_HASHES and any(
-            file_hash(root / name) != sha for name, sha in PINNED_HASHES.items()
-        ):
+        hashes = PINNED_HASHES if artifact_hashes is None else artifact_hashes
+        if any(file_hash(root / name) != sha for name, sha in hashes.items()):
             raise ValueError("encoder does not match pinned artifact hashes")
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = threads
@@ -38,6 +44,9 @@ class Encoder:
         self.tokenizer.enable_truncation(max_length=MAX_TOKENS)
         self.tokenizer.enable_padding()
         self.batch = batch
+
+    def encode_query(self, text: str) -> np.ndarray:
+        return self.encode([text])[0]
 
     def encode(self, texts: list[str]) -> np.ndarray:
         vectors = []

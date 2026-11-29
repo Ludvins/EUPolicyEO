@@ -1,8 +1,12 @@
 """Field and passage retrieval over source-linked catalogue records."""
 
 import re
-from collections.abc import Iterable
+from bisect import bisect_left, bisect_right
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+
+import numpy as np
+from tokenizers import Tokenizer
 
 from .encoder import Encoder
 from .geometry import compatibility
@@ -21,6 +25,7 @@ class Passage:
     record: int
     field: str
     text: str
+    span: tuple[int, int] | None = None
 
 
 def description_passages(text: str) -> Iterable[str]:
@@ -49,7 +54,39 @@ def description_passages(text: str) -> Iterable[str]:
         yield " ".join(block)
 
 
-def passages(docs: list[SearchDocument], measures: dict[str, list[Measurement]]) -> list[Passage]:
+def token_spans(
+    text: str, tokenizer: Tokenizer, budget: int = 160, overlap: int = 24
+) -> Iterable[tuple[int, int]]:
+    """Keep exact offsets and split long sentences at token boundaries."""
+    if not 0 <= overlap < budget:
+        raise ValueError("token overlap must be smaller than the passage budget")
+    offsets = tokenizer.encode(text, add_special_tokens=False).offsets
+    starts = [start for start, _ in offsets]
+    boundaries = sorted(
+        {bisect_left(starts, match.end()) for match in re.finditer(r"(?<=[.!?])\s+|\n\s*\n", text)}
+    )
+    start = 0
+    while start < len(offsets):
+        end = min(start + budget, len(offsets))
+        cut = bisect_right(boundaries, end)
+        natural = boundaries[cut - 1] if cut else 0
+        if end == len(offsets):
+            yield offsets[start][0], offsets[end - 1][1]
+            return
+        if start + max(budget // 2, overlap + 1) <= natural <= end:
+            yield offsets[start][0], offsets[natural - 1][1]
+            start = natural
+        else:
+            yield offsets[start][0], offsets[end - 1][1]
+            start = end - overlap
+
+
+def passages(
+    docs: list[SearchDocument],
+    measures: dict[str, list[Measurement]],
+    *,
+    split: Callable[[str], Iterable[tuple[int, int]]] | None = None,
+) -> list[Passage]:
     result = []
     for number, doc in enumerate(docs):
         result.append(Passage(number, "title", doc.title))
@@ -62,18 +99,30 @@ def passages(docs: list[SearchDocument], measures: dict[str, list[Measurement]])
             field = (
                 "collection description" if isinstance(doc, EOCollection) else "project objective"
             )
-            result.extend(
-                Passage(number, field, part) for part in description_passages(doc.description)
-            )
+            if split:
+                result.extend(
+                    Passage(number, field, doc.description[start:end], (start, end))
+                    for start, end in split(doc.description)
+                )
+            else:
+                result.extend(
+                    Passage(number, field, part) for part in description_passages(doc.description)
+                )
     return result
 
 
 class DiscoveryIndex:
     def __init__(
-        self, docs: list[SearchDocument], measures: dict[str, list[Measurement]], encoder: Encoder
+        self,
+        docs: list[SearchDocument],
+        measures: dict[str, list[Measurement]],
+        encoder: Encoder,
+        *,
+        prepared: list[Passage] | None = None,
+        vectors: np.ndarray | None = None,
     ):
         self.docs = docs
-        self.passages = passages(docs, measures)
+        self.passages = passages(docs, measures) if prepared is None else prepared
         self.encoder = encoder
         self.lexical = lexical_index(
             [
@@ -81,7 +130,9 @@ class DiscoveryIndex:
                 for i, row in enumerate(self.passages)
             ]
         )
-        self.vectors = encoder.encode([row.text for row in self.passages])
+        self.vectors = (
+            encoder.encode([row.text for row in self.passages]) if vectors is None else vectors
+        )
 
     def _pool(self, scores: Iterable[tuple[int, float]], eligible: set[int]):
         """Keep the best evidence passage per record before pooling ranks."""
@@ -95,24 +146,43 @@ class DiscoveryIndex:
         ranked = sorted(best, key=lambda i: (-best[i][0], self.docs[i].id))[:POOL_SIZE]
         return dict((i, best[i]) for i in ranked)
 
-    def search(self, request: SearchQuery) -> dict:
+    def candidate_pools(
+        self,
+        request: SearchQuery,
+        eligible: set[int] | None = None,
+        *,
+        expansions: tuple[str, ...] = (),
+    ):
+        if eligible is None:
+            eligible = set(range(len(self.docs)))
         eligible = {
             i
-            for i, doc in enumerate(self.docs)
+            for i in eligible
             if not (
                 request.strict_metadata
-                and isinstance(doc, EOCollection)
-                and compatibility(doc, request) == "incompatible"
+                and isinstance(self.docs[i], EOCollection)
+                and compatibility(self.docs[i], request) == "incompatible"
             )
         }
         lexical = self._pool(bm25(self.lexical, request.query).items(), eligible)
-        vector = self.encoder.encode([request.query])[0]
-        semantic = self._pool(enumerate(self.vectors @ vector), eligible)
+        vector = self.encoder.encode_query(request.query)
+        scores = self.vectors @ vector
+        semantic = self._pool(enumerate(scores), eligible)
         fused = {}
-        for weight, ranking in ((1.0, lexical), (1.0, semantic)):
+        for ranking in (lexical, semantic):
             for index, row in enumerate(ranking, 1):
-                fused[row] = fused.get(row, 0) + weight / (FUSION_K + index)
-        selected = sorted(fused, key=lambda i: (-fused[i], self.docs[i].id))[: request.top_k]
+                fused[row] = fused.get(row, 0) + 1.0 / (FUSION_K + index)
+        for phrase in expansions:
+            for index, row in enumerate(
+                self._pool(bm25(self.lexical, phrase).items(), eligible), 1
+            ):
+                fused[row] = fused.get(row, 0) + 0.35 / (FUSION_K + index)
+        ordered = sorted(fused, key=lambda i: (-fused[i], self.docs[i].id))
+        return ordered, fused, lexical, semantic, scores
+
+    def search(self, request: SearchQuery) -> dict:
+        ordered, fused, lexical, semantic, _ = self.candidate_pools(request)
+        selected = ordered[: request.top_k]
         results = []
         for i in selected:
             doc = self.docs[i]
@@ -122,6 +192,8 @@ class DiscoveryIndex:
                     score, passage_id = ranking[i]
                     passage = self.passages[passage_id]
                     evidence[name] = {"field": passage.field, "text": passage.text, "score": score}
+                    if passage.span is not None:
+                        evidence[name]["span"] = passage.span
             results.append(
                 {
                     "id": doc.id,

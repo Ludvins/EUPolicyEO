@@ -7,6 +7,7 @@ __pycache__/
 artifacts/
 dist/
 web/dist/
+web/dist-workspace/
 web/node_modules/
 web/public/releases/
 web/public/active.json
@@ -16,5 +17,5 @@ web/test-results/
 .venv-clean/
 
 # Local project brief and working log
-/EUPolicyEO_SPEC_v1.1.md
+/EUPolicyEO_*SPEC*.md
 /docs/status.md

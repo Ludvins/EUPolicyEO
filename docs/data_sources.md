@@ -25,6 +25,8 @@ For selected legal presets, the record detail shows a source-documented evidence
 
 The browser uses Natural Earth public-domain vector data for the world view, zoomed coastlines and city lookup. Geometry and place names are bundled with the static build and load from the site's origin. The map draws the requested area and a selected collection extent using the same rectangular overlap rules as search. The overlays are useful for screening catalogue coverage. [Natural Earth terms of use](https://www.naturalearthdata.com/about/terms-of-use/)
 
+Local hybrid search also uses bounding rectangles for 30 European and nearby countries derived from Natural Earth 1:110m Admin 0 in release v5.1.2. Rectangles use the exterior rings with a starting point in the European extraction window and round outward to two decimal places. The derived file records the source checksum. A supplied map rectangle takes precedence. [Pinned source](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_110m_admin_0_countries.geojson) · [Derived rectangles](../src/eupolicyeo/local_regions.json)
+
 | Layer | Version | Source archive SHA-256 |
 | --- | --- | --- |
 | [1:110m land](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/) | 4.1.0 | `1926c621afd6ac67c3f36639bb1236134a48d82226dc675d3e3df53d02d2a3de` |

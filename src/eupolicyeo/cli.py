@@ -268,6 +268,14 @@ def discover_cmd(
     emit(DiscoveryIndex(records, catalogue_measurements(root), encoder).search(request))
 
 
+@app.command("import-clms")
+def import_clms_cmd(doi: list[str] = typer.Option(...), product_url: str = typer.Option(...)):
+    """Capture CLMS DOI catalogue records for local Hybrid search."""
+    from .local_catalogue import import_clms
+
+    emit(import_clms(doi, product_url))
+
+
 @app.command("build-index")
 def build_cmd(snapshot: str = typer.Option(...), ranker: str = "bm25"):
     emit(build(snapshot, ranker).manifest)

@@ -1,6 +1,7 @@
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 from time import perf_counter
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -55,7 +56,15 @@ class Recommendation(Version):
     limitation: str = "Candidate matches require interpretation. Collection extent is a preliminary metadata check."
 
 
-def create_app(loader=load) -> FastAPI:
+def create_app(
+    loader=load,
+    *,
+    workspace_dir: Path | None = None,
+    workspace_db: Path | None = None,
+    workspace_rasters: Path | None = None,
+    workspace_hsy_archives: Path | None = None,
+    workspace_model=None,
+) -> FastAPI:
     metrics = CollectorRegistry()
     request_count = Counter(
         "eupolicyeo_http_requests",
@@ -168,8 +177,16 @@ def create_app(loader=load) -> FastAPI:
     async def monitor(request: Request, call_next):
         start = perf_counter()
         if request.method == "POST":
+            max_length = 16_384
+            if workspace_dir is not None and request.url.path.rstrip("/") in {
+                "/workspace-api/preview",
+                "/workspace-api/assessments",
+            }:
+                max_length = 2_100_000
             header = request.headers.get("content-length")
-            if header and (not header.isascii() or not header.isdigit() or int(header) > 16_384):
+            if header and (
+                not header.isascii() or not header.isdigit() or int(header) > max_length
+            ):
                 return Response(status_code=413)
         response = await call_next(request)
         route = getattr(request.scope.get("route"), "path", "unmatched")
@@ -290,6 +307,30 @@ def create_app(loader=load) -> FastAPI:
                 last.labels(name).set(values[name])
             last.labels("success").set(values["status"] == "success")
         return Response(generate_latest(metrics), media_type=CONTENT_TYPE_LATEST)
+
+    if workspace_dir is not None:
+        from fastapi.middleware.trustedhost import TrustedHostMiddleware
+        from fastapi.responses import RedirectResponse
+        from fastapi.staticfiles import StaticFiles
+
+        from .generation import Ollama
+        from .workspace import install_workspace
+
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+        install_workspace(
+            app,
+            workspace_db or artifacts() / "workspace" / "assessments.sqlite3",
+            workspace_rasters or artifacts() / "workspace" / "rasters",
+            loaded,
+            search,
+            workspace_model or Ollama,
+            hsy_root=workspace_hsy_archives,
+        )
+        app.mount("/workspace", StaticFiles(directory=workspace_dir, html=True), name="workspace")
+
+        @app.get("/", include_in_schema=False)
+        def workspace_home():
+            return RedirectResponse("/workspace/")
 
     return app
 

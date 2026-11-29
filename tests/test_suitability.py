@@ -3,7 +3,15 @@ from datetime import UTC, datetime
 import pytest
 
 from eupolicyeo.schemas import EOCollection, Interval, MonitoringRequirement, Provenance
-from eupolicyeo.suitability import PRODUCTS, REQUIREMENT_ID, AssessmentScenario, build_assessment
+from eupolicyeo.storage import read_json
+from eupolicyeo.suitability import (
+    PRODUCTS,
+    PROVIDER_CHECKS,
+    REQUIREMENT_ID,
+    AssessmentScenario,
+    build_assessment,
+    sampled_items,
+)
 
 SNAPSHOT = "1" * 24
 
@@ -96,3 +104,15 @@ def test_snapshot_binding_and_missing_legal_source():
         build_assessment(SNAPSHOT, [requirement()], [collection(PRODUCTS[0], 10, "2" * 24)])
     with pytest.raises(LookupError, match="Article 20"):
         build_assessment(SNAPSHOT, [], [])
+
+
+def test_workspace_can_reuse_only_archived_intersecting_envelopes():
+    checks = read_json(PROVIDER_CHECKS)
+    identifier = checks["collection_id"]
+    rows = sampled_items(identifier, (-1.8, 38.65, -1.7, 38.8), checks, reuse_intersections=True)
+    assert len(rows) == 4
+    assert all(
+        len(row["items"]) == 1 and row["items"][0]["id"].endswith("N18_03035_V01_R00")
+        for row in rows
+    )
+    assert not sampled_items(identifier, (-6.2, 36.7, -4.4, 37.9), checks, reuse_intersections=True)

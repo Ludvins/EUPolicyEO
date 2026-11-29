@@ -14,7 +14,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           version: "0.11.28"
-      - run: uv sync --locked
+      - run: uv sync --locked --extra geo
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv run --locked pytest -q
@@ -35,5 +35,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm run build:workspace
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npm run test:workspace

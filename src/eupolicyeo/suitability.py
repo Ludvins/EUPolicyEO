@@ -216,6 +216,33 @@ def _resolution(
     return status, f"{value:g} m grid spacing against the scenario maximum of {maximum:g} m."
 
 
+def sampled_items(
+    collection_id: str,
+    bbox: BBox | None,
+    provider_checks: dict,
+    *,
+    reuse_intersections: bool = False,
+) -> list[dict]:
+    if collection_id != provider_checks["collection_id"] or bbox is None:
+        return []
+    rows = provider_checks["yearly_samples"]
+    if bbox == tuple(provider_checks["bbox"]):
+        return [row for row in rows if row["items"]]
+    if not reuse_intersections:
+        return []
+    parts = split_bbox(bbox)
+    matches = []
+    for row in rows:
+        items = [
+            item
+            for item in row["items"]
+            if any(boxes_overlap(tuple(item["bbox"]), part) for part in parts)
+        ]
+        if items:
+            matches.append({**row, "items": items})
+    return matches
+
+
 def _product(
     collection: EOCollection,
     documented: ProductDocumentation,
@@ -227,16 +254,11 @@ def _product(
     cadence = documented.cadence_years
     maximum = scenario.max_cadence_years
     cadence_match: Status = "meets" if cadence <= maximum else "fails"
-    observations = []
-    if (
-        collection.id == provider_checks["collection_id"]
-        and list(scenario.bbox) == provider_checks["bbox"]
-    ):
-        observations = [
-            row
-            for row in provider_checks["yearly_samples"]
-            if scenario.start_year <= row["year"] <= scenario.end_year and row["items"]
-        ]
+    observations = [
+        row
+        for row in sampled_items(collection.id, scenario.bbox, provider_checks)
+        if scenario.start_year <= row["year"] <= scenario.end_year
+    ]
     coverage = _coverage(collection, scenario)
     period = _period(collection, scenario)
     observation_source = catalogue

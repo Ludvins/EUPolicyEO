@@ -1,0 +1,17 @@
+{
+  "qgis": "3.44.16-Solothurn",
+  "method": "native:extractbyexpression, native:reprojectlayer, native:fixgeometries (linework), native:clip, native:dissolve and QgsGeometry.area in EPSG:3035",
+  "measurement_sha256": "1444fb2dd4e9db9b6920288d0af73eda21fdfca3a73d50d5e4946b2ab5a155fe",
+  "areas_m2": {
+    "boundary_area_m2": 5999967.849876702,
+    "classified_area_m2": 5999967.746332532,
+    "mapped_tree_canopy_area_m2": 2421968.30222017
+  },
+  "differences_m2": {
+    "boundary_area_m2": 6.0461461544036865e-06,
+    "classified_area_m2": 9.18656587600708e-06,
+    "mapped_tree_canopy_area_m2": 3.276858478784561e-06
+  },
+  "tolerance_m2": 1.0,
+  "agrees": true
+}
